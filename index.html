@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema WiFi</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    background:#f4f6f9;
+    padding:20px;
+}
+
+.container{
+    max-width:1100px;
+    margin:auto;
+}
+
+.card{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 2px 10px rgba(0,0,0,.1);
+    margin-bottom:20px;
+}
+
+h1,h2{
+    margin-bottom:15px;
+}
+
+input{
+    padding:10px;
+    border:1px solid #ccc;
+    border-radius:5px;
+    margin:5px;
+}
+
+button{
+    padding:10px 15px;
+    border:none;
+    border-radius:5px;
+    cursor:pointer;
+}
+
+.btn{
+    background:#007bff;
+    color:white;
+}
+
+.btn:hover{
+    background:#0056b3;
+}
+
+.btn-pago{
+    background:green;
+    color:white;
+}
+
+.btn-salir{
+    background:red;
+    color:white;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+}
+
+th{
+    background:#007bff;
+    color:white;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:10px;
+    text-align:center;
+}
+
+.pagado{
+    color:green;
+    font-weight:bold;
+}
+
+.pendiente{
+    color:red;
+    font-weight:bold;
+}
+
+.oculto{
+    display:none;
+}
+
+.resumen{
+    display:flex;
+    gap:15px;
+    margin-bottom:20px;
+}
+
+.box{
+    flex:1;
+    background:white;
+    padding:15px;
+    border-radius:10px;
+    box-shadow:0 2px 10px rgba(0,0,0,.1);
+    text-align:center;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div id="login" class="card">
+    <h2>Iniciar Sesión</h2>
+
+    <input type="text" id="usuario" placeholder="Usuario">
+    <input type="password" id="clave" placeholder="Contraseña">
+    <button class="btn" onclick="login()">Entrar</button>
+
+    <p id="error" style="color:red;margin-top:10px;"></p>
+</div>
+
+<div id="panel" class="oculto">
+
+    <div class="card">
+        <h1>Panel Administración WiFi</h1>
+        <button class="btn-salir" onclick="logout()">Cerrar Sesión</button>
+    </div>
+
+    <div class="resumen">
+        <div class="box">
+            <h3>Clientes</h3>
+            <h2 id="totalClientes">0</h2>
+        </div>
+
+        <div class="box">
+            <h3>Ingresos</h3>
+            <h2>RD$ <span id="ingresos">0</span></h2>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Agregar Cliente</h2>
+
+        <input type="text" id="nombre" placeholder="Nombre del cliente">
+
+        <button class="btn" onclick="agregarCliente()">
+            Agregar Cliente
+        </button>
+    </div>
+
+    <div class="card">
+        <h2>Buscar Cliente</h2>
+
+        <input
+        type="text"
+        id="buscar"
+        placeholder="Escribe un nombre..."
+        onkeyup="filtrarClientes()"
+        style="width:100%;">
+    </div>
+
+    <div class="card">
+        <h2>Lista de Clientes</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Cliente</th>
+                    <th>Monto</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+
+            <tbody id="tablaClientes"></tbody>
+        </table>
+    </div>
+
+</div>
+
+</div>
+
+<script>
+
+// LOGIN FIJO
+const USER = "admin";
+const PASS = "1234";
+
+// CARGAR CLIENTES GUARDADOS
+let clientes = JSON.parse(localStorage.getItem("clientes")) || [];
+
+// LOGIN
+function login(){
+
+    let usuario = document.getElementById("usuario").value;
+    let clave = document.getElementById("clave").value;
+
+    if(usuario === USER && clave === PASS){
+
+        document.getElementById("login").classList.add("oculto");
+        document.getElementById("panel").classList.remove("oculto");
+
+        actualizarTabla();
+
+    }else{
+
+        document.getElementById("error").innerText =
+        "Usuario o contraseña incorrectos";
+
+    }
+}
+
+// LOGOUT
+function logout(){
+
+    document.getElementById("panel").classList.add("oculto");
+    document.getElementById("login").classList.remove("oculto");
+
+}
+
+// GUARDAR DATOS
+function guardar(){
+
+    localStorage.setItem(
+        "clientes",
+        JSON.stringify(clientes)
+    );
+
+}
+
+// AGREGAR CLIENTE
+function agregarCliente(){
+
+    let nombre = document.getElementById("nombre").value.trim();
+
+    if(nombre === ""){
+        alert("Ingrese un nombre");
+        return;
+    }
+
+    clientes.push({
+        nombre:nombre,
+        pago:0,
+        estado:"Pendiente"
+    });
+
+    guardar();
+
+    document.getElementById("nombre").value="";
+
+    actualizarTabla();
+}
+
+// REGISTRAR PAGO
+function registrarPago(index){
+
+    let monto =
+    document.getElementById("monto"+index).value;
+
+    if(monto === "" || Number(monto) <= 0){
+
+        alert("Ingrese un monto válido");
+        return;
+    }
+
+    clientes[index].pago = Number(monto);
+    clientes[index].estado = "Pagado";
+
+    guardar();
+
+    actualizarTabla();
+}
+
+// ACTUALIZAR TABLA
+function actualizarTabla(filtro=""){
+
+    let tabla =
+    document.getElementById("tablaClientes");
+
+    tabla.innerHTML = "";
+
+    let ingresos = 0;
+
+    clientes.forEach((cliente,index)=>{
+
+        if(cliente.estado==="Pagado"){
+            ingresos += Number(cliente.pago);
+        }
+
+        if(cliente.nombre
+        .toLowerCase()
+        .includes(filtro.toLowerCase())){
+
+            tabla.innerHTML += `
+
+            <tr>
+
+                <td>${cliente.nombre}</td>
+
+                <td>
+
+                ${
+                    cliente.estado==="Pendiente"
+
+                    ? `<input type="number"
+                       id="monto${index}"
+                       placeholder="Monto">`
+
+                    : `RD$ ${cliente.pago}`
+                }
+
+                </td>
+
+                <td class="${
+                    cliente.estado==="Pagado"
+                    ? "pagado"
+                    : "pendiente"
+                }">
+
+                ${cliente.estado}
+
+                </td>
+
+                <td>
+
+                ${
+                    cliente.estado==="Pendiente"
+
+                    ? `<button
+                    class="btn-pago"
+                    onclick="registrarPago(${index})">
+
+                    Registrar Pago
+
+                    </button>`
+
+                    : "✓"
+
+                }
+
+                </td>
+
+            </tr>
+
+            `;
+        }
+
+    });
+
+    document.getElementById("ingresos").innerText =
+    ingresos;
+
+    document.getElementById("totalClientes").innerText =
+    clientes.length;
+
+}
+
+// BUSCADOR
+function filtrarClientes(){
+
+    let texto =
+    document.getElementById("buscar").value;
+
+    actualizarTabla(texto);
+
+}
+
+// REINICIO AUTOMÁTICO EL DÍA 1
+function verificarMes(){
+
+    let hoy = new Date();
+
+    if(hoy.getDate() === 1){
+
+        clientes.forEach(cliente=>{
+
+            cliente.estado = "Pendiente";
+            cliente.pago = 0;
+
+        });
+
+        guardar();
+    }
+}
+
+verificarMes();
+
+</script>
+
+</body>
+</html>
